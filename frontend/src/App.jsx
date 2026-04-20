@@ -91,6 +91,11 @@ const Unauthorized = () => (
   </div>
 );
 
+const LandingRedirect = () => {
+  window.location.replace('/landing/index.html');
+  return null;
+};
+
 // ── App ────────────────────────────────────────────────
 function AppRoutes() {
   return (
@@ -99,7 +104,7 @@ function AppRoutes() {
       <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
       <Route path="/signup" element={<PublicRoute><SignupPage /></PublicRoute>} />
       <Route path="/unauthorized" element={<Unauthorized />} />
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<LandingRedirect />} />
 
       {/* Super Admin */}
       <Route path="/admin" element={<ProtectedRoute roles={['super_admin']}><AdminDashboard /></ProtectedRoute>} />
