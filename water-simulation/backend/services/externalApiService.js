@@ -2,7 +2,14 @@ import axios from 'axios'
 
 const AQ_BASE          = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 const GOOGLE_AQI_BASE  = 'https://airquality.googleapis.com/v1'
-const GOOGLE_AQI_KEY   = process.env.GOOGLE_AQI_KEY || 'AIzaSyC_p8-fLD5dyf5i5-3UfexSg489I0r4Dd4'
+
+function getGoogleAqiKey() {
+  const key = process.env.GOOGLE_AQI_KEY?.trim()
+  if (!key) {
+    throw new Error('GOOGLE_AQI_KEY is not configured')
+  }
+  return key
+}
 
 /**
  * Fetch hourly PM2.5 and PM10 for a coordinate from Open-Meteo.
@@ -48,8 +55,9 @@ export async function fetchAirQuality(lat, lon) {
  */
 export async function fetchGoogleAQI(lat, lon) {
   try {
+    const googleAqiKey = getGoogleAqiKey()
     const { data } = await axios.post(
-      `${GOOGLE_AQI_BASE}/currentConditions:lookup?key=${GOOGLE_AQI_KEY}`,
+      `${GOOGLE_AQI_BASE}/currentConditions:lookup?key=${googleAqiKey}`,
       {
         location:          { latitude: lat, longitude: lon },
         extraComputations: ['POLLUTANT_CONCENTRATION'],
@@ -85,8 +93,9 @@ function bestIndex(indexes) {
  */
 export async function fetchGoogleAQIHistory(lat, lon, hours = 24) {
   try {
+    const googleAqiKey = getGoogleAqiKey()
     const { data } = await axios.post(
-      `${GOOGLE_AQI_BASE}/history:lookup?key=${GOOGLE_AQI_KEY}`,
+      `${GOOGLE_AQI_BASE}/history:lookup?key=${googleAqiKey}`,
       { location: { latitude: lat, longitude: lon }, hours, languageCode: 'en' },
       { timeout: 15000 }
     )
@@ -106,11 +115,12 @@ export async function fetchGoogleAQIHistory(lat, lon, hours = 24) {
  */
 export async function fetchGoogleAQIForecast(lat, lon, hours = 24) {
   try {
+    const googleAqiKey = getGoogleAqiKey()
     const startTime = new Date().toISOString()
     const endTime   = new Date(Date.now() + hours * 3_600_000).toISOString()
 
     const { data } = await axios.post(
-      `${GOOGLE_AQI_BASE}/forecast:lookup?key=${GOOGLE_AQI_KEY}`,
+      `${GOOGLE_AQI_BASE}/forecast:lookup?key=${googleAqiKey}`,
       {
         location:  { latitude: lat, longitude: lon },
         period:    { startTime, endTime },
