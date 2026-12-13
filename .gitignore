@@ -15,3 +15,7 @@ pollution chatbot/backend/logs/
 .pytest_cache/
 __pycache__/
 *.pyc
+
+# Local demo (demo/setup.ps1, demo/start.ps1)
+venv/
+demo/logs/

@@ -143,6 +143,13 @@ const seed = async () => {
     },
   ]);
 
+  // Seeded industries are already registered, so approve them: otherwise the model's
+  // default ('pending', meant for new self-registrations) blocks the demo industry logins.
+  await Industry.updateMany(
+    { _id: { $in: [steel, chemical, textile, cement, refinery].map((i) => i._id) } },
+    { approval_status: 'approved' },
+  );
+
   // Update user industry_id
   await User.findByIdAndUpdate(industryUser1._id, { industry_id: steel._id });
   await User.findByIdAndUpdate(industryUser2._id, { industry_id: chemical._id });

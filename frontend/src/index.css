@@ -113,6 +113,8 @@ select.input option { background: #1a2540; }
   font-family: 'DM Sans', sans-serif;
 }
 .leaflet-tile { filter: brightness(0.85) saturate(0.7) hue-rotate(180deg); }
+/* OpenStreetMap's light tiles, turned dark to match the theme (see PollutionMap.jsx) */
+.tiles-dark .leaflet-tile { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.5); }
 .leaflet-popup-content-wrapper {
   background: var(--bg-card) !important;
   border: 1px solid var(--border-bright) !important;

@@ -5,7 +5,13 @@ import { pollutionAPI } from '../../services/api';
 import { getAQICategory } from '../../utils/helpers';
 import { Spinner } from '../common/UI';
 
-const TILE_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+// CARTO's free basemaps now answer every request with an "API KEY REQUIRED" image, so the default
+// is OpenStreetMap's tiles (no key), darkened in CSS (.tiles-dark) to match the theme. To use another
+// provider, such as CARTO with your own key, set REACT_APP_MAP_TILE_URL (and REACT_APP_MAP_ATTRIBUTION).
+// OpenStreetMap's tile policy asks heavy, production traffic to use a provider of its own.
+const CUSTOM_TILES = process.env.REACT_APP_MAP_TILE_URL;
+const TILE_URL = CUSTOM_TILES || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION = process.env.REACT_APP_MAP_ATTRIBUTION || '&copy; OpenStreetMap contributors';
 
 export const PollutionMap = ({ regionId, height = '500px' }) => {
   const [mapData, setMapData] = useState(null);
@@ -123,7 +129,7 @@ export const PollutionMap = ({ regionId, height = '500px' }) => {
           style={{ height: 'calc(100% - 50px)', width: '100%' }}
           zoomControl={false}
         >
-          <TileLayer url={TILE_URL} attribution="CartoDB" />
+          <TileLayer url={TILE_URL} attribution={TILE_ATTRIBUTION} className={CUSTOM_TILES ? undefined : 'tiles-dark'} />
 
           {/* Station markers */}
           {mapData?.stations?.map((s) => (
