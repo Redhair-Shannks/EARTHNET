@@ -109,6 +109,26 @@ prithvinet/
 | GET | `/api/v1/ai/compliance-risk` | All |
 | GET | `/api/v1/ai/inspection-optimization` | Officer+ |
 | POST | `/api/v1/complaints` | Public |
+| POST | `/api/v1/documents` | Industry+ (multipart upload, returns 202) |
+| GET | `/api/v1/documents` | Industry+ (own industry / region / all) |
+| GET | `/api/v1/documents/:id/file` | Industry+ (same scope) |
+| PUT | `/api/v1/documents/:id` | Industry+ (new version, replaces old chunks) |
+| DELETE | `/api/v1/documents/:id` | Industry+ (same scope) |
+| POST | `/api/v1/assistant/ask` | Industry+ (router: database, documents or both) |
+
+---
+
+## 📄 Document Assistant (RAG)
+
+Industries, officers and admins upload PDFs, Word files, scans and phone photos. The chatbot service
+extracts the text (PyMuPDF, Tesseract OCR, pdfplumber tables, a vision model for hard pages), splits it into
+~500-token chunks, embeds them with `gemini-embedding-001`, and indexes them in Chroma plus BM25. Each
+question goes through a router: database questions use the existing MongoDB query path, document questions
+use hybrid search (Chroma + BM25 merged with RRF), a `bge-reranker-v2-m3` cross-encoder keeps the best five
+chunks, and Gemini 2.5 Flash answers with `[S1]`–`[S5]` citations or says "Not found in your documents".
+An industry only ever searches its own files; a regional officer searches their region.
+
+Setup, configuration, tests and evaluation: [pollution chatbot/README.md](pollution%20chatbot/README.md).
 
 ---
 
@@ -173,4 +193,10 @@ OPENMETEO_BASE_URL=https://air-quality-api.open-meteo.com/v1
 AI_SERVICE_URL=http://localhost:8000   # optional Python microservice
 FRONTEND_URL=http://localhost:3000
 NODE_ENV=development
+
+# Document assistant (RAG)
+RAG_SERVICE_URL=http://localhost:8000       # the "pollution chatbot" FastAPI service
+RAG_SERVICE_TOKEN=same-secret-as-the-chatbot-service
+UPLOAD_DIR=./uploads                        # default: backend/uploads (shared with the chatbot service)
+MAX_UPLOAD_MB=25
 ```

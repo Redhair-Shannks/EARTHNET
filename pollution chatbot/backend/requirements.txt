@@ -3,3 +3,22 @@ uvicorn[standard]>=0.22.0
 pymongo>=4.0.0
 python-dotenv>=1.0.0
 google-generativeai>=0.3.0
+
+# ── Document RAG pipeline ──
+google-genai>=1.0.0          # gemini-embedding-001, Gemini 2.5 Flash answers, router, VLM
+chromadb>=0.5.0              # vector store (HNSW, cosine)
+rank-bm25>=0.2.2             # BM25 keyword index
+numpy>=1.24
+pymupdf>=1.24.0              # PDF text layer + page rendering for OCR
+pdfplumber>=0.10.0           # tables on digital PDF pages
+pytesseract>=0.3.10          # OCR (needs the Tesseract binary with eng + hin)
+pillow>=10.0.0
+pillow-heif>=0.16.0          # HEIC phone photos
+opencv-python-headless>=4.8  # flattens phone photos of pages
+python-docx>=1.1.0           # DOCX fallback when LibreOffice is not installed
+torch>=2.1                   # cross-encoder reranker (CPU wheels are fine)
+transformers>=4.40           # loads BAAI/bge-reranker-v2-m3
+
+# ── Tests ──
+pytest>=7.0
+httpx>=0.24

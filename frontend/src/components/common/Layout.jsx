@@ -12,6 +12,7 @@ const NAV_ITEMS = {
     { to: '/admin/alerts', label: 'Alerts', icon: '🔔' },
     { to: '/admin/notices', label: 'Notices', icon: '📌' },
     { to: '/admin/chatbot', label: 'Chatbot', icon: '💬' },
+    { to: '/admin/documents', label: 'Documents', icon: '📄' },
     { to: '/admin/users', label: 'User Mgmt', icon: '👥' },
   ],
   regional_officer: [
@@ -23,6 +24,7 @@ const NAV_ITEMS = {
     { to: '/officer/alerts', label: 'Alerts', icon: '🔔' },
     { to: '/officer/notices', label: 'Notices', icon: '📌' },
     { to: '/officer/chatbot', label: 'Chatbot', icon: '💬' },
+    { to: '/officer/documents', label: 'Documents', icon: '📄' },
     { to: '/officer/complaints', label: 'Complaints', icon: '📣' },
   ],
   industry: [
@@ -33,6 +35,8 @@ const NAV_ITEMS = {
     { to: '/industry/compliance', label: 'Compliance', icon: '✅' },
     { to: '/industry/alerts', label: 'Alerts', icon: '🔔' },
     { to: '/industry/notices', label: 'Notices', icon: '📌' },
+    { to: '/industry/documents', label: 'Documents', icon: '📄' },
+    { to: '/industry/chatbot', label: 'Ask Documents', icon: '💬' },
   ],
   citizen: [
     { to: '/citizen', label: 'Air Quality', icon: '💨', end: true },

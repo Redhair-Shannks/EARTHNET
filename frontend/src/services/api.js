@@ -129,4 +129,21 @@ export const noticesAPI = {
   addComment: (id, data) => api.post(`/notices/${id}/comments`, data),
 };
 
+// ── Documents (RAG uploads) ───────────────────────
+export const documentsAPI = {
+  getAll: (params) => api.get('/documents', { params }),
+  getById: (id) => api.get(`/documents/${id}`),
+  upload: (formData, onUploadProgress) => api.post('/documents', formData, { timeout: 120000, onUploadProgress }),
+  replace: (id, formData) => api.put(`/documents/${id}`, formData, { timeout: 120000 }),
+  reprocess: (id) => api.post(`/documents/${id}/reprocess`),
+  delete: (id) => api.delete(`/documents/${id}`),
+  getFile: (id) => api.get(`/documents/${id}/file`, { responseType: 'blob', timeout: 60000 }),
+};
+
+// ── Assistant (router: database + documents) ──────
+export const assistantAPI = {
+  ask: (data) => api.post('/assistant/ask', data, { timeout: 150000 }),
+  health: () => api.get('/assistant/health'),
+};
+
 export default api;
