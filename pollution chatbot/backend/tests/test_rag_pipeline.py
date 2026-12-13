@@ -5,6 +5,7 @@ question routed to the database, re-upload without duplicates, and one
 industry never seeing another industry's chunks.
 """
 
+import os
 import re
 import shutil
 
@@ -302,3 +303,61 @@ def test_sweep_never_trades_a_real_answer_for_a_refusal():
     d, s, (right, false_answers, false_refusals), _ = sweep(records, reranked=True)
     assert false_refusals == 0 and s <= 0.03 and d >= 0.35
     assert false_answers == 1 and right == 4  # off-topic stopped; the near miss goes to the answer model
+
+
+def test_gemini3_gets_no_sampling_settings_and_old_models_still_do(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.rag import providers
+
+    sent = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            sent.append((model, config))
+            return SimpleNamespace(text="ok")
+
+    monkeypatch.setattr(providers, "_gemini", lambda: SimpleNamespace(models=FakeModels()))
+    gen = providers.GeminiGenerator()
+
+    gen.generate("q", system="rules", json_mode=True, fast=True)  # default model: Gemini 3
+    model, cfg = sent[-1]
+    assert model == config.ANSWER_MODEL and not providers.takes_sampling_settings(model)
+    assert cfg.temperature is None and cfg.thinking_config is None
+    assert cfg.response_mime_type == "application/json" and cfg.system_instruction == "rules"
+
+    gen.generate("q", model="gemini-2.5-flash", temperature=0.2, fast=True)
+    _, cfg = sent[-1]
+    assert cfg.temperature == 0.2 and cfg.thinking_config.thinking_budget == 0
+
+    gen.read_image(b"\x89PNG", "image/png", "transcribe")
+    assert sent[-1][0] == config.VISION_MODEL and sent[-1][1].temperature is None
+
+
+def test_database_path_uses_the_shared_gemini_provider(fake_models):
+    from app.services import llm_service
+
+    _, generator = fake_models
+    generator.answer_override = "Average PM2.5 was 41."
+    assert llm_service.generate_answer("q") == "Average PM2.5 was 41."
+
+
+def test_upload_path_check_handles_long_windows_paths(tmp_path, monkeypatch):
+    from app.rag import ingest
+
+    root = tmp_path / "uploads"
+    deep = root / "documents" / ("x" * 60) / ("y" * 60) / ("z" * 60)
+    target = deep / ("a" * 64 + ".pdf")
+    long_form = (lambda p: ingest._EXTENDED + str(p)) if os.name == "nt" else str
+    os.makedirs(long_form(deep))  # plain Windows calls refuse paths this long
+    with open(long_form(target), "wb") as fh:
+        fh.write(b"%PDF-1.4")
+    monkeypatch.setattr(config, "UPLOAD_ROOT", root.resolve())
+
+    resolved = ingest.resolve_upload_path(str(target))  # well over 260 characters
+    assert resolved.is_file()
+    with open(resolved, "rb") as fh:
+        assert fh.read(4) == b"%PDF"
+
+    with pytest.raises(ValueError):
+        ingest.resolve_upload_path(str(root / ".." / "elsewhere.pdf"))

@@ -1,7 +1,8 @@
 const axios = require('axios');
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+// gemini-2.0-flash was shut down on 1 June 2026; gemini-3.6-flash is Google's named replacement.
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 
 /**
  * Call Gemini API to generate report insights: what needs to be fixed and why.
@@ -44,17 +45,14 @@ Respond in this exact JSON format only (no markdown, no extra text):
 }
 List 3-6 concrete action items. Be specific (parameter names, limits, and what to do).`;
 
-  const url = `${GEMINI_BASE}/models/${MODEL}:generateContent?key=${apiKey}`;
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.3,
-      maxOutputTokens: 4096,
-      responseMimeType: 'application/json',
-    },
-  };
+  const url = `${GEMINI_BASE}/models/${MODEL}:generateContent`;
+  const generationConfig = { maxOutputTokens: 4096, responseMimeType: 'application/json' };
+  // Gemini 3+ ignores temperature (and Google plans to reject it); only older models get one.
+  if (/^gemini-[12]\./.test(MODEL)) generationConfig.temperature = 0.3;
+  const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig };
 
-  const res = await axios.post(url, payload, { timeout: 30000 });
+  // Key in a header rather than the URL, so it never lands in proxy or request logs.
+  const res = await axios.post(url, payload, { timeout: 30000, headers: { 'x-goog-api-key': apiKey } });
   const text = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) {
     throw new Error('Empty or invalid response from Gemini');

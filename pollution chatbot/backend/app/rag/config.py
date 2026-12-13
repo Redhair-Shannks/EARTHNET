@@ -114,9 +114,12 @@ RERANK_MIN_SCORE = float(_env("RERANK_MIN_SCORE", "")) if _env("RERANK_MIN_SCORE
 
 # ── Step 7: answer ───────────────────────────────────────────────
 GEN_PROVIDER = _env("GEN_PROVIDER", "gemini")
-ANSWER_MODEL = _env("ANSWER_MODEL", "gemini-2.5-flash")
+# The design named Gemini 2.5 Flash, which Google retired on 1 Dec 2026 (requests now go to
+# gemini-3.5-flash-lite). Defaults are current stable models; all three are overridable.
+ANSWER_MODEL = _env("ANSWER_MODEL", "gemini-3.6-flash")
+ROUTER_MODEL = _env("ROUTER_MODEL", "gemini-3.5-flash-lite")  # fast: thinks minimally by default
+VISION_MODEL = _env("VISION_MODEL", "gemini-3.6-flash")
+# Only Gemini 1.x/2.x use it; Gemini 3+ ignores sampling settings (see providers.py).
 ANSWER_TEMPERATURE = _float("ANSWER_TEMPERATURE", 0.2)
-ROUTER_MODEL = _env("ROUTER_MODEL", "gemini-2.5-flash")
-VISION_MODEL = _env("VISION_MODEL", "gemini-2.5-flash")
 
 NOT_FOUND_MESSAGE = "Not found in your documents."

@@ -8,6 +8,7 @@ re-embedded: the vector store refuses to mix models (see store.py).
 """
 
 import os
+import re
 import threading
 import time
 
@@ -104,31 +105,42 @@ class LocalEmbedder:
         return self.embed_documents([text])[0]
 
 
+def takes_sampling_settings(model):
+    """Gemini 1.x/2.x honour temperature and thinking_budget. From Gemini 3 on, Google
+    ignores temperature/top_p/top_k (and plans to reject them) and sets thinking per
+    model, so those settings are only sent to the older models."""
+    return bool(re.match(r"^(models/)?gemini-[12]\.", model or ""))
+
+
 class GeminiGenerator:
-    def generate(self, prompt, *, model=config.ANSWER_MODEL, temperature=config.ANSWER_TEMPERATURE,
-                 system=None, json_mode=False, fast=False):
+    def generate(self, prompt, *, model=None, temperature=None, system=None, json_mode=False, fast=False):
         from google.genai import types
 
-        cfg = {"temperature": temperature}
+        model = model or config.ANSWER_MODEL
+        cfg = {}
+        if takes_sampling_settings(model):
+            cfg["temperature"] = config.ANSWER_TEMPERATURE if temperature is None else temperature
+            if fast and "2.5-flash" in model:
+                # Routing needs no reasoning trace; skipping it cuts latency and cost.
+                cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
         if system:
             cfg["system_instruction"] = system
         if json_mode:
             cfg["response_mime_type"] = "application/json"
-        if fast and "2.5-flash" in model:
-            # Routing needs no reasoning trace; skipping it cuts latency and cost.
-            cfg["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
         response = _with_retries(lambda: _gemini().models.generate_content(
             model=model, contents=prompt, config=types.GenerateContentConfig(**cfg),
         ))
         return response.text or ""
 
-    def read_image(self, image_bytes, mime_type, prompt, *, model=config.VISION_MODEL):
+    def read_image(self, image_bytes, mime_type, prompt, *, model=None):
         from google.genai import types
 
+        model = model or config.VISION_MODEL
+        cfg = {"temperature": 0.0} if takes_sampling_settings(model) else {}
         response = _with_retries(lambda: _gemini().models.generate_content(
             model=model,
             contents=[types.Part.from_bytes(data=image_bytes, mime_type=mime_type), prompt],
-            config=types.GenerateContentConfig(temperature=0.0),
+            config=types.GenerateContentConfig(**cfg),
         ))
         return response.text or ""
 

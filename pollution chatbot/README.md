@@ -25,7 +25,7 @@ Every question
   Express builds the access scope from the user's token -> Router (database | documents | both)
     database:  question -> MongoDB queries -> rows
     documents: Chroma + BM25 (scoped) -> RRF -> cross-encoder rerank -> best 5 -> not-found gate
-  -> Answer: Gemini 2.5 Flash, temperature 0.2, cites [S1]-[S5] (and [DB] for rows)
+  -> Answer: Gemini (gemini-3.6-flash), cites [S1]-[S5] (and [DB] for rows)
   -> Citation check: unknown [Sx] removed, numbers not in the cited chunks flagged
 ```
 
@@ -151,8 +151,9 @@ All in `app/rag/config.py`, each overridable from `.env`:
 | `OCR_LANGUAGES` / `OCR_DPI` | eng+hin / 300 | Tesseract languages and render resolution |
 | `OCR_MIN_CONFIDENCE` | 60 | pages below this mean word confidence go to the vision model |
 | `VLM_FALLBACK_ENABLED` | 1 | send hard pages and text-free photos to Gemini |
-| `ANSWER_MODEL` / `ANSWER_TEMPERATURE` | gemini-2.5-flash / 0.2 | answer step |
-| `ROUTER_MODEL` | gemini-2.5-flash | router (runs without thinking for speed) |
+| `ANSWER_MODEL` / `ANSWER_TEMPERATURE` | gemini-3.6-flash / 0.2 | answer step (and the database path); the temperature only applies to Gemini 2.x and older, since Gemini 3 ignores it |
+| `ROUTER_MODEL` | gemini-3.5-flash-lite | router (fast; thinks minimally by default) |
+| `VISION_MODEL` | gemini-3.6-flash | reads hard scans and photos |
 
 ### How "not found" works, and what the thresholds can and cannot do
 

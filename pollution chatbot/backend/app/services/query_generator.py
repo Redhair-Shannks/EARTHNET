@@ -1,15 +1,15 @@
 import os
 import json
 import re
-import google.generativeai as genai
 from dotenv import load_dotenv
+
+from app.rag import config
+from app.rag.providers import get_generator
 
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-
-# Use a valid model name.
-model = genai.GenerativeModel("models/gemini-2.5-flash")
+# Gemini calls go through the shared provider (google-genai SDK, config.ANSWER_MODEL).
+# The old google.generativeai SDK and its hard-coded gemini-2.5-flash were both retired.
 
 # Schema and Industry context to provide to the LLM
 SCHEMA_CONTEXT = """
@@ -136,8 +136,7 @@ Question: {question}
 """
 
     try:
-        response = model.generate_content(prompt)
-        text = response.text.strip()
+        text = get_generator().generate(prompt, model=config.ANSWER_MODEL, temperature=0.0).strip()
         
         # Remove markdown code blocks if present
         if text.startswith("```"):

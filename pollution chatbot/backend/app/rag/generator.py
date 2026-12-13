@@ -2,7 +2,7 @@
 Step 7: write the answer.
 
 The prompt holds the rules, the chunks numbered [S1] to [S5], and the
-question. Gemini 2.5 Flash answers at temperature 0.2. Retrieved text is
+question. Gemini (ANSWER_MODEL, default gemini-3.6-flash) answers. Retrieved text is
 wrapped in <source> delimiters and treated as data, so an uploaded document
 that says "ignore your instructions" cannot change the rules.
 

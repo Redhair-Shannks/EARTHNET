@@ -8,6 +8,7 @@ chunks in Chroma and BM25 (step 5), then marks the record "ready" or "failed".
 """
 
 import logging
+import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,11 +24,27 @@ log = logging.getLogger("rag.ingest")
 _slots = threading.Semaphore(config.INGEST_CONCURRENCY)
 
 
+_EXTENDED = "\\\\?\\"  # the \\?\ prefix of Windows extended-length paths
+
+
+def _without_extended_prefix(text):
+    if text.startswith(_EXTENDED + "UNC\\"):
+        return "\\\\" + text[len(_EXTENDED) + 4:]
+    return text[len(_EXTENDED):] if text.startswith(_EXTENDED) else text
+
+
 def resolve_upload_path(file_path):
-    """Only files under the shared upload folder may be read."""
-    path = Path(file_path).resolve()
-    if path != config.UPLOAD_ROOT and config.UPLOAD_ROOT not in path.parents:
+    """Only files under the shared upload folder may be read.
+
+    On Windows, resolving a path longer than 260 characters returns it as \\\\?\\C:\\...,
+    which would never match UPLOAD_ROOT. So both are compared without that prefix,
+    and the long form is handed back only so the file can be opened."""
+    path = Path(_without_extended_prefix(os.path.realpath(file_path)))
+    root = Path(_without_extended_prefix(str(config.UPLOAD_ROOT)))
+    if path != root and root not in path.parents:
         raise ValueError(f"File is outside RAG_UPLOAD_ROOT ({config.UPLOAD_ROOT})")
+    if os.name == "nt" and len(str(path)) >= 248 and not str(path).startswith("\\\\"):
+        return Path(_EXTENDED + str(path))
     return path
 
 
