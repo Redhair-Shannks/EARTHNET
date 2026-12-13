@@ -124,7 +124,7 @@ Industries, officers and admins upload PDFs, Word files, scans and phone photos.
 extracts the text (PyMuPDF, Tesseract OCR, pdfplumber tables, a vision model for hard pages), splits it into
 ~500-token chunks, embeds them with `gemini-embedding-001`, and indexes them in Chroma plus BM25. Each
 question goes through a router: database questions use the existing MongoDB query path, document questions
-use hybrid search (Chroma + BM25 merged with RRF), a `bge-reranker-v2-m3` cross-encoder keeps the best five
+use hybrid search (Chroma + BM25 merged with RRF), a multilingual cross-encoder (`bge-reranker-v2-m3` on a GPU, a small mMiniLM model on a CPU) keeps the best five
 chunks, and Gemini 2.5 Flash answers with `[S1]`–`[S5]` citations or says "Not found in your documents".
 An industry only ever searches its own files; a regional officer searches their region.
 

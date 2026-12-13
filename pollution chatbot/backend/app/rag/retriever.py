@@ -21,7 +21,7 @@ import numpy as np
 
 from app.rag import config
 from app.rag.providers import get_embedder
-from app.rag.reranker import get_reranker
+from app.rag.reranker import get_reranker, min_score
 from app.rag.store import get_store
 
 _pool = ThreadPoolExecutor(max_workers=4)
@@ -34,6 +34,13 @@ def rrf_merge(ranked_lists, k=config.RRF_K):
         for rank, cid in enumerate(ranked, start=1):
             scores[cid] = scores.get(cid, 0.0) + 1.0 / (k + rank)
     return sorted(scores.items(), key=lambda item: item[1], reverse=True)
+
+
+def rerank_candidates(reranker):
+    """How many fused candidates the reranker reads (RERANK_CANDIDATES, else by device)."""
+    if config.RERANK_CANDIDATES > 0:
+        return config.RERANK_CANDIDATES
+    return 10 if getattr(reranker, "device", "cuda") == "cpu" else 20
 
 
 @dataclass
@@ -66,7 +73,8 @@ def search(question, scope, top_k=None):
     kw_rank = {cid: i for i, (cid, _) in enumerate(keyword, start=1)}
     fused = rrf_merge([[cid for cid, _ in dense], [cid for cid, _ in keyword]])
     rrf = dict(fused)
-    shortlist = store.get_chunks([cid for cid, _ in fused[:config.RERANK_CANDIDATES]])
+    reranker = get_reranker() if fused else None
+    shortlist = store.get_chunks([cid for cid, _ in fused[:rerank_candidates(reranker)]])
 
     for chunk in shortlist:
         # Vectors are normalised, so cosine similarity is the dot product.
@@ -77,8 +85,7 @@ def search(question, scope, top_k=None):
         chunk["rerank_score"] = None
     t2 = time.perf_counter()
 
-    reranker = get_reranker() if shortlist else None
-    if reranker is not None:
+    if reranker is not None and shortlist:
         scores = reranker.score(question, [c["text"] for c in shortlist])
         for chunk, score in zip(shortlist, scores):
             chunk["rerank_score"] = float(score)
@@ -92,7 +99,7 @@ def search(question, scope, top_k=None):
         close_enough = result.best_distance <= config.MAX_DISTANCE
         if result.reranked:
             result.top_rerank_score = result.chunks[0]["rerank_score"]
-            result.found = close_enough and result.top_rerank_score >= config.RERANK_MIN_SCORE
+            result.found = close_enough and result.top_rerank_score >= min_score(reranker)
         else:
             result.found = close_enough
     result.timings_ms = {

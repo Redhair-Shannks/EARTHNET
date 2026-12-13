@@ -130,6 +130,7 @@ def assistant_ask(req: AskRequest):
 @router.get("/rag/health")
 def health():
     from app.rag import extract, reranker
+    from app.rag.retriever import rerank_candidates
     from app.rag.store import get_store
 
     info = {"embed_model": None, "chunks": None, "store_error": None}
@@ -141,9 +142,12 @@ def health():
     loaded = reranker._reranker
     info.update(
         reranker_enabled=config.RERANK_ENABLED,
-        reranker_model=config.RERANK_MODEL,
+        reranker_model=getattr(loaded, "name", None) or config.RERANK_MODEL or "(chosen by device on first use)",
         reranker_loaded=loaded is not None,
         reranker_device=getattr(loaded, "device", None),
+        reranker_min_score=reranker.min_score(loaded) if loaded is not None else config.RERANK_MIN_SCORE,
+        rerank_candidates=rerank_candidates(loaded) if loaded is not None else config.RERANK_CANDIDATES or None,
+        max_distance=config.MAX_DISTANCE,
         tesseract=extract.tesseract_available(),
         answer_model=config.ANSWER_MODEL,
         chunk_tokens=config.CHUNK_TOKENS,

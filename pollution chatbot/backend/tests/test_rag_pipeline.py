@@ -139,6 +139,8 @@ def test_tables_stay_whole_and_sections_are_kept():
 def test_tokenizer_keeps_codes_and_hindi():
     assert tokenize("SO₂ and PM2.5 at the stack") == ["so2", "pm2.5", "stack"]
     assert "प्रदूषण" in tokenize("जल प्रदूषण नियंत्रण")
+    # OCR slips (letter O read as zero) still match the real pollutant name.
+    assert tokenize("S02 and N0x at stack 3") == tokenize("SO2 and NOx at stack 3") == ["so2", "nox", "stack", "3"]
 
 
 def test_rrf_matches_worked_example():
@@ -256,3 +258,47 @@ def test_generated_queries_cannot_write_or_read_other_collections(query):
 
 def test_safe_lookup_is_allowed():
     validate_query([{"$lookup": {"from": "regions", "localField": "region_id", "foreignField": "_id", "as": "r"}}])
+
+
+# ── Reranker defaults and the threshold sweep ────────────────────
+
+def test_reranker_model_and_threshold_follow_the_device(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.rag import reranker
+    from app.rag.retriever import rerank_candidates
+
+    monkeypatch.setattr(config, "RERANK_MODEL", "")
+    monkeypatch.setattr("torch.cuda.is_available", lambda: False)
+    assert reranker.default_model() == config.RERANK_MODEL_CPU
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    assert reranker.default_model() == config.RERANK_MODEL_GPU
+    monkeypatch.setattr(config, "RERANK_MODEL", "my/model")
+    assert reranker.default_model() == "my/model"
+
+    cpu = SimpleNamespace(name=config.RERANK_MODEL_CPU, device="cpu")
+    gpu = SimpleNamespace(name=config.RERANK_MODEL_GPU, device="cuda")
+    monkeypatch.setattr(config, "RERANK_MIN_SCORE", None)
+    assert reranker.min_score(cpu) == reranker.CALIBRATED_MIN_SCORE[config.RERANK_MODEL_CPU]
+    assert reranker.min_score(SimpleNamespace(name="unknown/model")) == reranker.FALLBACK_MIN_SCORE
+    monkeypatch.setattr(config, "RERANK_MIN_SCORE", 0.4)
+    assert reranker.min_score(gpu) == 0.4  # .env wins
+
+    monkeypatch.setattr(config, "RERANK_CANDIDATES", 0)
+    assert (rerank_candidates(cpu), rerank_candidates(gpu), rerank_candidates(None)) == (10, 20, 20)
+    monkeypatch.setattr(config, "RERANK_CANDIDATES", 15)
+    assert rerank_candidates(cpu) == 15
+
+
+def test_sweep_never_trades_a_real_answer_for_a_refusal():
+    from scripts.eval_retrieval import sweep
+
+    records = [
+        (True, 0.30, 0.90), (True, 0.35, 0.03),   # answerable; one with a weak top score
+        (False, 0.33, 0.70),                      # near miss: on topic, scores like an answer
+        (False, 0.80, 0.0005), (False, 0.75, 0.001),  # off topic
+        (None, 0.90, 0.0001),                     # answer not retrieved: ignored
+    ]
+    d, s, (right, false_answers, false_refusals), _ = sweep(records, reranked=True)
+    assert false_refusals == 0 and s <= 0.03 and d >= 0.35
+    assert false_answers == 1 and right == 4  # off-topic stopped; the near miss goes to the answer model

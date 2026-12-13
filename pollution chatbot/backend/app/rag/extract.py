@@ -109,18 +109,44 @@ def tesseract_available():
     return _tesseract_ok
 
 
+def _has_other_script(text):
+    """True if the text has letters outside the Latin alphabet (Devanagari, for example)."""
+    return any(ch.isalpha() and ord(ch) > 0x24F for ch in text)
+
+
 def ocr_image(image):
-    """OCR a PIL image. Returns (text, mean word confidence 0-100)."""
+    """OCR a PIL image. Returns (text, mean word confidence 0-100).
+
+    Several languages together (eng+hin) read mixed pages, but on an
+    English-only page the extra model costs accuracy (SO2 comes out as $02).
+    So when a multi-language pass finds no letters of the other scripts, the
+    page is read again with the first language alone, and that reading is kept
+    unless it is clearly worse. (Confidence runs a little higher with more
+    models loaded, so the two scores are not compared head to head.)
+    """
     import pytesseract
 
+    languages = config.OCR_LANGUAGES
     try:
-        data = pytesseract.image_to_data(image, lang=config.OCR_LANGUAGES, output_type=pytesseract.Output.DICT)
+        text, conf = _ocr_pass(image, languages)
     except pytesseract.TesseractError as exc:
-        if config.OCR_LANGUAGES == "eng":
+        if languages == "eng":
             raise
-        log.warning("OCR with %s failed (%s); retrying with eng only", config.OCR_LANGUAGES, exc)
-        data = pytesseract.image_to_data(image, lang="eng", output_type=pytesseract.Output.DICT)
+        log.warning("OCR with %s failed (%s); retrying with eng only", languages, exc)
+        return _ocr_pass(image, "eng")
 
+    primary = languages.split("+")[0]
+    if primary != languages and text.strip() and not _has_other_script(text):
+        alt_text, alt_conf = _ocr_pass(image, primary)
+        if alt_conf >= conf - 10.0 and len(alt_text.strip()) >= 0.8 * len(text.strip()):
+            return alt_text, alt_conf
+    return text, conf
+
+
+def _ocr_pass(image, languages):
+    import pytesseract
+
+    data = pytesseract.image_to_data(image, lang=languages, output_type=pytesseract.Output.DICT)
     paragraphs, confidences = {}, []
     for i, word in enumerate(data["text"]):
         word = (word or "").strip()
@@ -167,7 +193,11 @@ def _flatten_page(gray):
         if width < 200 or height < 200:
             break
         dst = np.array([[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]], dtype="float32")
-        return cv2.warpPerspective(gray, cv2.getPerspectiveTransform(rect, dst), (width, height))
+        flat = cv2.warpPerspective(gray, cv2.getPerspectiveTransform(rect, dst), (width, height))
+        # The corners sit on the paper's edge, so a sliver of desk survives the warp; a dark
+        # border there makes Tesseract misread the lines next to it. Margins are wider than this.
+        inset = max(2, int(0.015 * min(width, height)))
+        return flat[inset:height - inset, inset:width - inset]
     return gray
 
 

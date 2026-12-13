@@ -57,7 +57,21 @@ MIN_TEXT_CHARS_PER_PAGE = _int("MIN_TEXT_CHARS_PER_PAGE", 40)
 OCR_MIN_CONFIDENCE = _float("OCR_MIN_CONFIDENCE", 60.0)
 VLM_FALLBACK_ENABLED = _bool("VLM_FALLBACK_ENABLED", True)
 EXTRACT_TABLES = _bool("EXTRACT_TABLES", True)
-TESSERACT_CMD = _env("TESSERACT_CMD", "")  # e.g. C:\Program Files\Tesseract-OCR\tesseract.exe
+def _find_tesseract():
+    """tesseract on PATH, else the Windows installer's usual folders (it does not add itself to PATH)."""
+    import shutil
+
+    if shutil.which("tesseract"):
+        return ""
+    for folder in (os.getenv("ProgramFiles"), os.getenv("ProgramFiles(x86)"),
+                   os.path.join(os.getenv("LOCALAPPDATA", ""), "Programs")):
+        candidate = os.path.join(folder or "", "Tesseract-OCR", "tesseract.exe")
+        if folder and os.path.isfile(candidate):
+            return candidate
+    return ""
+
+
+TESSERACT_CMD = _env("TESSERACT_CMD", "") or _find_tesseract()  # e.g. C:\Program Files\Tesseract-OCR\tesseract.exe
 SOFFICE_CMD = _env("SOFFICE_CMD", "soffice")  # LibreOffice, for DOCX -> PDF
 
 # ── Step 3: chunking ─────────────────────────────────────────────
@@ -76,19 +90,27 @@ EMBED_BATCH_SIZE = _int("EMBED_BATCH_SIZE", 100)
 DENSE_CANDIDATES = _int("DENSE_CANDIDATES", 30)
 BM25_CANDIDATES = _int("BM25_CANDIDATES", 30)
 RRF_K = _int("RRF_K", 60)
-RERANK_CANDIDATES = _int("RERANK_CANDIDATES", 20)
+# Shortlist the reranker reads. 0 (default): 20 on a GPU, 10 on a CPU, where each chunk
+# costs about 0.3 s even with the small model.
+RERANK_CANDIDATES = _int("RERANK_CANDIDATES", 0)
 TOP_K = _int("TOP_K", 5)
 RERANK_ENABLED = _bool("RERANK_ENABLED", True)
-# Multilingual BGE cross-encoder: handles the Hindi that OCR produces.
-RERANK_MODEL = _env("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+# Both defaults are multilingual, so they read the Hindi that OCR produces. bge-reranker-v2-m3
+# (568M parameters) is the more accurate, but on a laptop CPU it needs about a minute for 20
+# chunks of 500 tokens; without a GPU the default is the small mMiniLM cross-encoder instead.
+# Set RERANK_MODEL to choose either way.
+RERANK_MODEL_GPU = "BAAI/bge-reranker-v2-m3"
+RERANK_MODEL_CPU = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+RERANK_MODEL = _env("RERANK_MODEL", "")  # empty: picked by device when the reranker loads
 RERANK_MAX_LENGTH = _int("RERANK_MAX_LENGTH", 512)
 RERANK_BATCH_SIZE = _int("RERANK_BATCH_SIZE", 8)
 # Load the reranker when the service starts instead of on the first question.
 RERANK_PRELOAD = _bool("RERANK_PRELOAD", False)
 # "Not found" gates. Cosine distance = 1 - cosine similarity (0 is identical).
 MAX_DISTANCE = _float("RAG_MAX_DISTANCE", 0.55)
-# Reranker relevance (sigmoid of the logit, 0-1) the best chunk must reach.
-RERANK_MIN_SCORE = _float("RERANK_MIN_SCORE", 0.02)
+# Reranker relevance (sigmoid of the logit, 0-1) the best chunk must reach. Each model scores on
+# its own scale, so unset means the calibrated value for the loaded model (reranker.py).
+RERANK_MIN_SCORE = float(_env("RERANK_MIN_SCORE", "")) if _env("RERANK_MIN_SCORE", "") else None
 
 # ── Step 7: answer ───────────────────────────────────────────────
 GEN_PROVIDER = _env("GEN_PROVIDER", "gemini")

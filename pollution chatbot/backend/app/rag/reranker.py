@@ -5,12 +5,14 @@ The embedding model encodes the question and each chunk separately; the
 cross-encoder reads the question and one chunk together in a single pass, so
 it can tell a chunk that answers the question from one that only shares its
 words. It is too slow to run on every chunk, so it only sees the merged
-shortlist from hybrid search (RERANK_CANDIDATES, default 20).
+shortlist from hybrid search (RERANK_CANDIDATES: 20 on a GPU, 10 on a CPU).
 
-Default model: BAAI/bge-reranker-v2-m3, the multilingual BGE reranker, chosen
-because OCR output includes Hindi. It runs locally: no per-query fee and no
-chunk text sent to another service. RERANK_MODEL swaps it, e.g. for the
-smaller English-only cross-encoder/ms-marco-MiniLM-L-6-v2.
+Default model: multilingual, because OCR output includes Hindi. On a GPU,
+BAAI/bge-reranker-v2-m3. On a CPU that model needs about a minute per
+question (20 chunks x 512 tokens through 568M parameters), so the default
+there is cross-encoder/mmarco-mMiniLMv2-L12-H384-v1, small enough to answer
+in about a second. Both run locally: no per-query fee and no chunk text sent
+to another service. RERANK_MODEL picks one explicitly.
 """
 
 import logging
@@ -20,12 +22,41 @@ from app.rag import config
 
 log = logging.getLogger("rag.reranker")
 
+# The lowest top score that still counts as "found", per model, from
+# scripts/calibrate_reranker.py: 18 answerable, 12 near-miss and 4 off-topic
+# compliance questions, sweep rule from eval_retrieval.py (stay under half the lowest
+# answerable score, then stop as many others as possible). Scores are not comparable
+# across models. RERANK_MIN_SCORE overrides it; re-tune on your own documents.
+CALIBRATED_MIN_SCORE = {
+    # answerable 0.72-1.0; off-topic ~0; near misses 0.0001-0.83 -> 29/34 right, none refused
+    "BAAI/bge-reranker-v2-m3": 0.3,
+    # answerable 0.025-1.0; off-topic <= 0.05; near misses 0.004-0.97 -> 23/34 right, none refused
+    "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1": 0.01,
+}
+FALLBACK_MIN_SCORE = 0.02
+
+
+def default_model():
+    if config.RERANK_MODEL:
+        return config.RERANK_MODEL
+    import torch
+
+    return config.RERANK_MODEL_GPU if torch.cuda.is_available() else config.RERANK_MODEL_CPU
+
+
+def min_score(reranker):
+    """Top rerank score below which search reports "not found"."""
+    if config.RERANK_MIN_SCORE is not None:
+        return config.RERANK_MIN_SCORE
+    return CALIBRATED_MIN_SCORE.get(getattr(reranker, "name", None), FALLBACK_MIN_SCORE)
+
 
 class CrossEncoderReranker:
-    def __init__(self, model_name=config.RERANK_MODEL):
+    def __init__(self, model_name=None):
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+        model_name = model_name or default_model()
         self.torch = torch
         self.name = model_name
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -68,9 +99,10 @@ def get_reranker():
     with _lock:
         if _reranker is None and not _failed:
             try:
-                log.info("Loading reranker %s ...", config.RERANK_MODEL)
+                log.info("Loading reranker %s ...", default_model())
                 _reranker = CrossEncoderReranker()
-                log.info("Reranker ready on %s", _reranker.device)
+                log.info("Reranker %s ready on %s (not-found below %.3f)",
+                         _reranker.name, _reranker.device, min_score(_reranker))
             except Exception as exc:
                 _failed = True
                 log.warning("Reranker unavailable (%s); falling back to RRF order", exc)

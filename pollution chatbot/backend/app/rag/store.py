@@ -32,10 +32,15 @@ STOPWORDS = frozenset(
 )
 
 
+# OCR on scans often reads the letter O in pollutant names as a zero (S02, N0x).
+# Mapping them back at index and query time lets a search for SO2 still find them.
+OCR_ALIASES = {"s02": "so2", "n02": "no2", "c02": "co2", "n0x": "nox", "s0x": "sox", "pm1o": "pm10"}
+
+
 def tokenize(text):
     """Lowercase word tokens; NFKC turns SO₂ into so2, and PM2.5 stays one token."""
     text = unicodedata.normalize("NFKC", text or "").lower()
-    return [t for t in TOKEN_RE.findall(text) if t not in STOPWORDS]
+    return [OCR_ALIASES.get(t, t) for t in TOKEN_RE.findall(text) if t not in STOPWORDS]
 
 
 def build_where(scope):
