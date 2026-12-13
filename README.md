@@ -15,16 +15,16 @@ reports with page citations.
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
 ![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=google&logoColor=white)
 
-[**▶ Watch the demo**](docs/media/prithvinet-demo.mp4) ·
+[**▶ Watch the demo video**](https://drive.google.com/file/d/1VYqUQ3ZgPPaINQ9DfDLxsfyzH_QdJEQp/view) ·
 [**Run it free on your laptop**](demo/README.md) ·
 [**Document assistant internals**](pollution%20chatbot/README.md)
 
 </div>
 
-![PrithviNet demo: regional officer, industry, citizen and state admin views](docs/media/prithvinet-demo.gif)
+[![PrithviNet demo: regional officer, industry, citizen and state admin views](docs/media/prithvinet-demo.gif)](https://drive.google.com/file/d/1VYqUQ3ZgPPaINQ9DfDLxsfyzH_QdJEQp/view)
 
 <p align="center"><sub>An 80-second tour, sped up: regional officer → industry → citizen → state admin.
-<a href="docs/media/prithvinet-demo.mp4">Full-quality MP4</a>.</sub></p>
+<a href="https://drive.google.com/file/d/1VYqUQ3ZgPPaINQ9DfDLxsfyzH_QdJEQp/view">▶ Watch the full video on Google Drive</a>.</sub></p>
 
 ---
 
@@ -42,7 +42,6 @@ reports with page citations.
 - [AI modules, scheduled jobs and roles](#ai-modules-scheduled-jobs-and-roles)
 - [Testing](#testing)
 - [Deploying](#deploying)
-- [Re-recording the demo video](#re-recording-the-demo-video)
 
 ---
 
@@ -307,14 +306,3 @@ The OCR tests skip themselves when Tesseract, its Hindi pack or OpenCV is missin
 - **Before going public:** don't load the seed data (its passwords are in this README), set a strong
   `JWT_SECRET` and `RAG_SERVICE_TOKEN`, and note that Gemini's free tier may use your prompts to improve
   Google's products.
-
-## Re-recording the demo video
-
-The video and GIF above come from [demo/record_demo.py](demo/record_demo.py), which drives the running app
-with captions. They were recorded without a Gemini key, so they skip the document Q&A. With a key in
-`backend/.env`, the same script also uploads the sample permit and asks about it:
-
-```bash
-pip install playwright imageio-ffmpeg && python -m playwright install ffmpeg
-python demo/record_demo.py              # writes docs/media/prithvinet-demo.mp4 and .gif
-```
